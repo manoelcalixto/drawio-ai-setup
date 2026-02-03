@@ -1,0 +1,40 @@
+services:
+  gateway:
+    image: nginx:alpine
+    depends_on:
+      - drawio
+      - ai-proxy
+    ports:
+      - "${DRAWIO_HTTP_PORT:-17808}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+  drawio:
+    image: jgraph/drawio:latest
+    environment:
+      # Adjust this URL if you're not accessing through localhost.
+      # Used by diagrams.net to build internal links (viewer/lightbox, etc).
+      DRAWIO_SERVER_URL: "http://localhost:${DRAWIO_HTTP_PORT:-17808}/"
+
+      # Enables the Generate/Chat menu (by default it's enabled only on app.diagrams.net).
+      # Also points the GPT endpoint to a same-origin proxy.
+      #
+      # Note: "gptApiKey" here is just a non-secret placeholder to enable the
+      # internal model dropdown in the UI (it only checks != null).
+      DRAWIO_CONFIG: >-
+        {"enableAi": true,
+         "aiActions": ["create", "update", "assist"],
+         "gptApiKey": "local-proxy",
+         "gptUrl": "/ai/openai/v1/chat/completions"}
+    expose:
+      - "8080"
+
+  ai-proxy:
+    build:
+      context: ./ai-proxy
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      # Optional: override base URL (eg. corporate gateway). Default: https://api.openai.com
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+    expose:
+      - "3000"
